@@ -1,0 +1,35 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+runs/
+data/prepared/
+data/benchmarks
+.benchmark-venv/
+.benchmark-sandbox-*/
+*.log
+.DS_Store
+__pycache__/
+AGENTS.md
+
+# Local working notes, experiment records, and generated figures.
+/docs/
+
+# Workspace-only assets, deployment overrides and generated experiment data.
+/local/
+/logs/
+/checkpoints/
+/experiments/
+/artifacts/
+/results/
+/snapshots/
+/coverage/
+/.venv*/
+/.npmrc
+/configs/*.local.json
+/data/*
+!/data/example.jsonl
+!/data/*.lock.json
+*.pem
+*.key

@@ -1,0 +1,13 @@
+{
+  "runDirectory": "runs/math-qwen",
+  "model": "qwen3.5-9b",
+  "temperature": 0,
+  "maxOutputTokens": 65536,
+  "providerTimeoutMs": 2147483647,
+  "providerOptions": {"chat_template_kwargs": {"enable_thinking": false}},
+  "episodeTokenLimit": null,
+  "overallTokenCeiling": null,
+  "aflow": {"maxRounds": 20, "validationRounds": 1, "checkConvergence": true, "operators": ["Custom", "ScEnsemble", "Programmer"]},
+  "webSearch": {"runtime": "Ditto INTERACTION.ACT.TOOL", "tool": "createWebSearchTool", "provider": "DuckDuckGo via injected ddgs adapter", "autoagentsInterface": "CUSTOM_ENGINE"},
+  "seed": 42
+}
