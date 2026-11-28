@@ -2,30 +2,31 @@
 
 MFlow searches for a policy that lets an agent decide when to spawn a subagent, which capabilities to give it, and what evidence to return. Each task starts with one root. The policy can keep working with that agent or assemble a team as evidence arrives. Search and inference use the published `@codesoul-co/ditto` package.
 
-## Install and check the runtime
+## Install Ditto and build MFlow
 
-Use Node.js 24+, npm 11+ and Python 3.9+ on macOS or Linux. From the repository root:
+Use Node.js 24+ and npm 11+ on macOS or Linux. From the MFlow repository root, run `npm ci` to install the published Ditto runtime (`@codesoul-co/ditto@0.1.2`) and the other dependencies pinned in the lockfile. Then build MFlow and check the runtime.
 
 ```sh
 npm ci
 npm run build
 npm run mflow -- doctor
-python3 benchmark-splits/splits.py verify --benchmark math
 ```
 
-These checks exercise the Ditto runtime and verify the published MATH split metadata locally. To generate an initial single-agent bundle, run:
+The runtime check runs locally without a model key. To generate an initial single-agent bundle, run:
 
 ```sh
 npm run mflow -- seed --benchmark math --initialization single --out runs/math-seed.json
 ```
 
-Run `npm test` for the application test suite. Some integration tests use optional upstream environments or Docker images. The metadata verification and runtime check above require neither a dataset download nor a model key.
+Run `npm test` for the application test suite. The suite uses Python 3.9+, and some integration tests use optional upstream environments or Docker images.
 
 ## Configure a model
 
 Copy `.env.example` to `.env` and set `MFLOW_BASE_URL`, `MFLOW_MODEL` and `MFLOW_API_KEY` before running model inference. MFlow uses an OpenAI-compatible endpoint. The example targets DeepSeek Flash. For a self-hosted model, set its URL and served model name, and use `MFLOW_PROVIDER_OPTIONS` for endpoint-specific request options. HLE also requires a judge model, and its multimodal view requires an image-capable actor.
 
 ## Prepare data
+
+Use Python 3.9+ for the split tools.
 
 The [split catalog and preparation guide](benchmark-splits/README.md) publishes ordered task IDs, content hashes and pinned sources. It covers DROP, HumanEval, HumanEval+, MBPP, GSM8K, MATH, AutomationBench, BFCL and the named HLE views. The historical AFlow DROP protocol retains five known cross-split duplicate prompt pairs. GAIA and tau3 have asset-management support in the [shared benchmark hub](benchmark-hub/README.md).
 
