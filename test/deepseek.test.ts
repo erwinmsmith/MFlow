@@ -25,6 +25,40 @@ test('local provider options reach the published Ditto transport', async () => {
   } finally { globalThis.fetch = previous; }
 });
 
+test('SiliconFlow and BigModel use endpoint defaults for generation length', async () => {
+  const previous = globalThis.fetch;
+  try {
+    let body: Record<string, unknown> = {};
+    globalThis.fetch = async (_url, options) => {
+      body = JSON.parse(String(options?.body));
+      return new Response('data: '+JSON.stringify({
+        choices: [{ delta: { content: 'OK' }, finish_reason: 'stop' }],
+        usage: { total_tokens: 7 },
+      })+'\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    };
+    for (const [baseUrl, model, reasoningOptions] of [
+      ['https://api.siliconflow.cn/v1', 'Qwen/Qwen3.5-4B', { enable_thinking: false }],
+      ['https://open.bigmodel.cn/api/paas/v4', 'glm-4.7-flash', { thinking: { type: 'disabled' } }],
+    ] as const) {
+      const provider = httpProvider({ model, baseUrl, temperature: 0, seed: 42,
+        providerOptions: { thinking: { type: 'disabled' }, max_tokens: 16 } }, 'fixture-key');
+      const response = await provider.invoke({
+        model: { model, providerOptions: { response_format: { type: 'json_object' } } },
+        messages: [{ role: 'user', content: 'JSON fixture' }],
+        generation: { maxTokens: 393216 },
+      }, { signal: AbortSignal.timeout(1000) });
+      assert.equal(response.usage?.totalTokens, 7);
+      assert.equal(body.model, model);
+      assert.equal(body.max_tokens, undefined);
+      assert.equal(body.max_completion_tokens, undefined);
+      assert.deepEqual(body.enable_thinking, 'enable_thinking' in reasoningOptions ? reasoningOptions.enable_thinking : undefined);
+      assert.deepEqual(body.thinking, 'thinking' in reasoningOptions ? reasoningOptions.thinking : undefined);
+      assert.deepEqual(body.response_format, { type: 'json_object' });
+      assert.deepEqual(body.stream_options, { include_usage: true });
+    }
+  } finally { globalThis.fetch = previous; }
+});
+
 test('public provider retains HTTP rejection details needed for recovery', async () => {
   const previous = globalThis.fetch;
   try {

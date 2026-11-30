@@ -156,7 +156,8 @@ async function main() {
   const lists = categories.map(c => readRows(resolve(official,`bfcl_eval/data/BFCL_v4_${c}.json`)).map(r => r.id));
   const ids = Array.from({length:Math.max(...lists.map(x=>x.length))},(_,i)=>lists.map(list=>list[i]).filter(Boolean)).flat();
   if (args.includes('--status')) {console.log(JSON.stringify({...summarize(run,ids),process:existsSync(resolve(run,'status.json'))?JSON.parse(readFileSync(resolve(run,'status.json'),'utf8')):null},null,2));return;}
-  const config = {model:process.env.MFLOW_MODEL ?? 'deepseek-flash',temperature:0,maxOutputTokens:393216,timeoutMs:2147483647,seed:42,seedSent:false,providerOptions:{thinking:{type:'disabled'}}};
+  const config = {model:process.env.MFLOW_MODEL ?? 'deepseek-flash',temperature:0,maxOutputTokens:393216,timeoutMs:2147483647,seed:42,seedSent:false,
+    providerOptions:process.env.MFLOW_PROVIDER_OPTIONS ? JSON.parse(process.env.MFLOW_PROVIDER_OPTIONS) : {thinking:{type:'disabled'}}};
   const baseUrl = process.env.MFLOW_BASE_URL;
   if (!baseUrl || !process.env.MFLOW_API_KEY) throw new Error('MFLOW_BASE_URL and MFLOW_API_KEY are required');
   const concurrency = Number(option('--concurrency','8'));

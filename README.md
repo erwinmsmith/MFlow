@@ -24,6 +24,13 @@ Run `npm test` for the application test suite. The suite uses Python 3.9+, and s
 
 Copy `.env.example` to `.env` and set `MFLOW_BASE_URL`, `MFLOW_MODEL` and `MFLOW_API_KEY` before running model inference. MFlow uses an OpenAI-compatible endpoint. The example targets DeepSeek Flash. For a self-hosted model, set its URL and served model name, and use `MFLOW_PROVIDER_OPTIONS` for endpoint-specific request options. HLE also requires a judge model, and its multimodal view requires an image-capable actor.
 
+| Provider | `MFLOW_BASE_URL` | `MFLOW_MODEL` |
+| --- | --- | --- |
+| SiliconFlow | `https://api.siliconflow.cn/v1` | `Qwen/Qwen3.5-4B` |
+| BigModel | `https://open.bigmodel.cn/api/paas/v4` | `glm-4.7-flash` |
+
+For these two model and endpoint pairs, Ditto handles streaming, structured responses and tool calls. The endpoint controls generation length. Reasoning mode defaults to off and can be enabled with `MFLOW_PROVIDER_OPTIONS` using the provider's request format.
+
 ## Prepare data
 
 Use Python 3.9+ for the split tools.
@@ -72,5 +79,15 @@ The default search starts from one root, evaluates each candidate five times and
 ## Baselines and local files
 
 The [baseline adapters](baselines/) use the pinned upstream implementations of AFlow, DyLAN, EvoAgent and AutoAgents. The [public configurations](configs/) specify benchmark and model settings. Run `python3 scripts/automation_experiment.py --help` for the comparison runner; `--protocol` and `--search-config` accept paths to your own JSON settings. Upstream baseline environments and benchmark-specific scoring tools are separate from the core npm installation.
+
+The comparison runner reads the model settings from `.env`, with exported environment variables taking precedence. It uses the selected benchmark protocol for all methods. To run AFlow and the direct baselines on the pinned DROP splits after preparing the upstream environments and benchmark data, use:
+
+```sh
+python3 scripts/automation_experiment.py --benchmark drop --run runs/drop-comparison \
+  --methods AFlow DyLAN EvoAgent AutoAgents SingleLLM
+python3 scripts/automation_experiment.py --status --run runs/drop-comparison
+```
+
+Include `MFlow` in `--methods` to compare the searched spawn policy on the same test split. Use a distinct `--run` path for each model and add `--resume` to continue an interrupted comparison with its original configuration.
 
 Keep private model settings in `.env`, deployment scripts and custom files in `local/`, and experiment outputs in `runs/`. All three are ignored by Git.

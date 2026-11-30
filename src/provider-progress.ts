@@ -12,6 +12,22 @@ export const modelFetch: typeof globalThis.fetch = async (input, init) => {
   // JSON instruction when a generated node omitted it.
   if (typeof init?.body === 'string') {
     const body = JSON.parse(init.body);
+    const url = new URL(input instanceof Request ? input.url : input);
+    const siliconFlow = url.hostname === 'api.siliconflow.cn' && body.model === 'Qwen/Qwen3.5-4B';
+    const bigModel = url.hostname === 'open.bigmodel.cn' && body.model === 'glm-4.7-flash';
+    if (siliconFlow || bigModel) {
+      // Let the endpoint choose its output allowance. Ditto still assembles
+      // tool messages and streams, and the caller still accounts for usage.
+      delete body.max_tokens;
+      delete body.max_completion_tokens;
+      if (siliconFlow) {
+        delete body.thinking;
+        body.enable_thinking ??= false;
+      } else {
+        body.thinking ??= { type: 'disabled' };
+      }
+      init = { ...init, body: JSON.stringify(body) };
+    }
     if (body.response_format?.type === 'json_object' && Array.isArray(body.messages) &&
         !body.messages.some((m: { content?: unknown }) => /json/i.test(JSON.stringify(m.content)))) {
       body.messages.unshift({ role: 'system', content: 'Return a valid JSON object matching the requested output schema.' });

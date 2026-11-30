@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 from pathlib import Path
@@ -191,8 +192,18 @@ def main():
     if a.concurrency is not None and a.concurrency<1 or a.legacy_concurrency<1:p.error('Concurrency must be positive')
     if a.port is not None and not 1<=a.port<=65535:p.error('Invalid bridge port')
     if a.execution_root is not None:ROOT=a.execution_root.resolve()
+    if a.status and a.run:status(ROOT/a.run);return
+    # Use the same dotenv parser and shell precedence as the native CLI.
+    model_keys=('MFLOW_MODEL','MFLOW_BASE_URL','MFLOW_PROVIDER_OPTIONS')
+    model_env={key:os.environ[key] for key in model_keys if key in os.environ}
+    if (ROOT/'.env').is_file():
+        model_env=json.loads(subprocess.check_output([
+            'node','--env-file=.env','-p',
+            'JSON.stringify(Object.fromEntries(process.argv.slice(1).map(key => [key, process.env[key]])))',
+            *model_keys,
+        ],cwd=ROOT,text=True))
     math=a.benchmark=='math';hle=a.benchmark=='hle'
-    qwen = math and os.environ.get('MFLOW_MODEL') == 'qwen3.5-9b'
+    qwen = math and model_env.get('MFLOW_MODEL') == 'qwen3.5-9b'
     if math:
         protocol = 'configs/math-qwen-baselines.json' if qwen else 'baselines/protocol.json'
         search_file = 'configs/math-qwen-search.json' if qwen else 'configs/aflow-search.json'
@@ -200,12 +211,24 @@ def main():
         protocol = f'configs/{a.benchmark}-baselines.json'
         search_file = f'configs/{a.benchmark}-search.json'
     config = json.loads((ROOT / (a.protocol or protocol)).read_text())
+    model = model_env.get('MFLOW_MODEL') or config.get('model')
+    if not model or (a.protocol and config.get('model', model) != model):
+        p.error('Set MFLOW_MODEL to the model in the selected --protocol')
+    if config.get('model', model) != model:
+        if not model_env.get('MFLOW_BASE_URL'):
+            p.error('Set MFLOW_BASE_URL for the selected model')
+        model_slug=re.sub(r'[^a-z0-9_-]+','-',model.lower()).strip('-')
+        config['runDirectory']=f'runs/{a.benchmark}-{model_slug}'
+        config.pop('providerOptions',None)
+        config.pop('outputLimitSource',None)
+    config['model']=model
+    if model_env.get('MFLOW_PROVIDER_OPTIONS'):
+        options=json.loads(model_env['MFLOW_PROVIDER_OPTIONS'])
+        if not isinstance(options,dict):p.error('MFLOW_PROVIDER_OPTIONS must be a JSON object')
+        config['providerOptions']=options
     a.run=a.run or config['runDirectory']
     out=ROOT/a.run
     if a.status:status(out);return
-    model = os.environ.get('MFLOW_MODEL') or config.get('model')
-    if not model or config.get('model', model) != model:
-        p.error('Set MFLOW_MODEL to the model in the selected --protocol')
     if config.get('benchmark', a.benchmark) != a.benchmark:
         p.error('The selected --protocol names a different benchmark')
     search_config = read(ROOT / (a.search_config or search_file), {})
@@ -214,7 +237,7 @@ def main():
     if a.concurrency is not None:config['concurrency']=search_config['concurrency']=a.concurrency
     config['runDirectory']=a.run
     port=str(a.port or (8202 if a.benchmark=='bfcl' else 8200 if a.benchmark=='drop' else 8201 if a.benchmark=='mbpp' else 8199 if hle else 8198 if model=='qwen3.5-9b' else 8197))
-    env={**os.environ,'MFLOW_MODEL':model,'MFLOW_BASELINE_PROTOCOL':str(out/'baseline-config.json'),'MFLOW_BASELINE_PORT':port,'MFLOW_BASELINE_ENDPOINT':'http://127.0.0.1:'+port}
+    env={**os.environ,**model_env,'MFLOW_MODEL':model,'MFLOW_BASELINE_PROTOCOL':str(out/'baseline-config.json'),'MFLOW_BASELINE_PORT':port,'MFLOW_BASELINE_ENDPOINT':'http://127.0.0.1:'+port}
     env['BENCHMARK_HOME']=str(Path(os.environ.get('BENCHMARK_HOME', ROOT.parent/'Benchmarks')).resolve())
     out.mkdir(parents=True,exist_ok=True)
     if hle:
